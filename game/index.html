@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duskwing Post — an Ember Isles flight game</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: #79c8f2;
+    font-family: "Palatino Linotype", Palatino, Georgia, serif; color: #f6ead2; }
+  #stage { position: relative; width: 100vw; height: 100vh; }
+  #scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .panel { position: absolute; background: linear-gradient(160deg, rgba(16,52,56,.88), rgba(10,34,44,.92));
+    border: 2px solid #c9973f; border-radius: 14px;
+    box-shadow: 0 0 0 3px rgba(90,58,20,.55), 0 10px 28px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,230,170,.35);
+    padding: 10px 14px; backdrop-filter: blur(2px); }
+  .label { font-size: 11px; letter-spacing: .28em; color: #e3b45c; text-transform: uppercase; }
+  .big { font-size: 34px; font-weight: 700; line-height: 1.02; color: #fff6de;
+    text-shadow: 0 2px 0 rgba(0,0,0,.4), 0 0 14px rgba(255,190,90,.35); font-variant-numeric: tabular-nums; }
+  .unit { font-size: 12px; color: #bfe0d8; letter-spacing: .12em; }
+  #mission { top: 16px; left: 16px; max-width: 320px; }
+  #mission h2 { font-size: 19px; letter-spacing: .06em; color: #ffe9b0; margin: 2px 0 3px; }
+  #mission p { font-size: 13.5px; color: #d9ecdf; line-height: 1.35; }
+  #scorebox { top: 16px; right: 16px; text-align: right; min-width: 168px; }
+  #compass { top: 14px; left: 50%; transform: translateX(-50%); width: 380px; height: 52px;
+    overflow: hidden; text-align: center; padding: 4px 0 0; }
+  #tape { position: relative; height: 26px; white-space: nowrap; font-size: 15px; letter-spacing: .1em; }
+  #tape span { display: inline-block; width: 64px; text-align: center; color: #cfe8dc; }
+  #tape b { color: #ffd166; }
+  #compass .needle { color: #ffd166; font-size: 15px; line-height: 1; text-shadow: 0 0 8px #ffb84d; }
+  #altbox { left: 16px; top: 50%; transform: translateY(-58%); text-align: center; min-width: 118px; }
+  #spdbox { right: 16px; top: 50%; transform: translateY(-58%); text-align: center; min-width: 118px; }
+  .warn { color: #ff8a70 !important; animation: pulse .5s infinite alternate; }
+  @keyframes pulse { from { opacity: .65; } to { opacity: 1; } }
+  #gauges { left: 16px; bottom: 16px; display: flex; gap: 14px; align-items: center; }
+  #horizon { width: 104px; height: 104px; border-radius: 50%; border: 3px solid #c9973f;
+    box-shadow: 0 0 0 3px rgba(90,58,20,.6), inset 0 0 18px rgba(0,0,0,.5); overflow: hidden; position: relative; background: #87b7c9; }
+  #horizonInner { position: absolute; left: -40%; top: -40%; width: 180%; height: 180%;
+    background: linear-gradient(#7fb6cf 0 50%, #7a5a38 50% 100%); }
+  #horizonInner::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: #ffe9b0; }
+  #horizonMark { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
+    color: #ffd166; font-size: 22px; text-shadow: 0 1px 3px #000; }
+  .barwrap { width: 150px; margin: 5px 0; }
+  .bar { height: 13px; border: 1.5px solid #c9973f; border-radius: 7px; overflow: hidden; background: rgba(0,0,0,.5); }
+  .bar i { display: block; height: 100%; border-radius: 6px; transition: width .2s; }
+  #fuelFill { background: linear-gradient(90deg,#e08a2e,#ffd166); }
+  #boostFill { background: linear-gradient(90deg,#ff7a3c,#ffe066); }
+  #radarbox { left: 50%; bottom: 14px; transform: translateX(-50%); text-align: center; padding: 7px 10px 4px; }
+  #radar { display: block; margin: 2px auto 0; }
+  #goldbar { height: 9px; border: 1.5px solid #c9973f; border-radius: 6px; overflow: hidden; background: rgba(0,0,0,.45); margin-top: 5px; }
+  #goldFill { display:block; height:100%; background: linear-gradient(90deg,#e3a93f,#ffe98a); transition: width .3s; }
+  #countdown { font-size: 19px; font-weight: 700; color: #bff3ff; letter-spacing: .06em; }
+  #pips { letter-spacing: .32em; font-size: 15px; color: #ffd166; margin-top: 3px; }
+  #hullFill { background: linear-gradient(90deg,#3fae7a,#8ef0b8); }
+  #throttlebox { right: 16px; bottom: 16px; text-align: center; width: 132px; }
+  #throttleTrack { height: 118px; width: 26px; margin: 6px auto 2px; border: 2px solid #c9973f;
+    border-radius: 12px; background: linear-gradient(rgba(0,0,0,.55), rgba(0,0,0,.25)); position: relative; }
+  #throttleFill { position: absolute; left: 2px; right: 2px; bottom: 2px; border-radius: 9px;
+    background: linear-gradient(#ffd166,#e08a2e); }
+  #throttleKnob { position: absolute; left: -7px; right: -7px; height: 16px; border-radius: 8px;
+    background: linear-gradient(#f2dfae,#b07c2e); border: 1.5px solid #6d4a12; box-shadow: 0 2px 6px rgba(0,0,0,.5); }
+  #reticle { position: absolute; left: 50%; top: 46%; transform: translate(-50%,-50%);
+    color: rgba(255,233,176,.9); font-size: 30px; text-shadow: 0 0 10px rgba(255,180,80,.8); pointer-events: none; }
+  #marker { position: absolute; transform: translate(-50%,-130%); text-align: center; pointer-events: none;
+    color: #ffd166; font-size: 15px; font-weight: 700; text-shadow: 0 1px 4px #000, 0 0 12px rgba(255,180,80,.7); }
+  #marker .diamond { font-size: 24px; display: block; animation: bob 1s infinite alternate ease-in-out; }
+  @keyframes bob { from { transform: translateY(-3px); } to { transform: translateY(3px); } }
+  #toast { position: absolute; left: 50%; bottom: 228px; transform: translateX(-50%);
+    font-size: 21px; font-weight: 700; color: #fff3d0; text-shadow: 0 2px 6px #000, 0 0 18px rgba(255,180,80,.55);
+    opacity: 0; transition: opacity .25s; pointer-events: none; text-align: center; }
+  #banner { position: absolute; left: 50%; top: 26%; transform: translate(-50%,-50%) scale(.92);
+    text-align: center; opacity: 0; pointer-events: none; transition: all .45s cubic-bezier(.2,1.6,.4,1); }
+  #banner.show { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+  #banner h1 { font-size: 52px; letter-spacing: .14em; color: #ffe9b0;
+    text-shadow: 0 3px 0 #7a4a12, 0 6px 24px rgba(0,0,0,.65), 0 0 34px rgba(255,180,80,.6); }
+  #banner p { font-size: 19px; color: #eaf6ee; text-shadow: 0 2px 6px #000; letter-spacing: .05em; }
+  #banner .rule { height: 3px; margin: 8px auto; width: 72%;
+    background: linear-gradient(90deg, transparent, #e3b45c, transparent); }
+  .screen { position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center; z-index: 5; }
+  .screen.hidden, .hidden { display: none !important; }
+  #titleScreen { background: linear-gradient(rgba(20,70,120,.05), rgba(16,60,100,.38)), url('assets/title.jpg') center/cover; }
+  #titleScreen .kicker { letter-spacing: .5em; font-size: 14px; color: #ffe9b0; text-shadow: 0 2px 8px #000; }
+  #titleScreen h1 { font-size: 96px; letter-spacing: .1em; line-height: .95; color: #fff3d0;
+    text-shadow: 0 4px 0 #7a4a12, 0 10px 34px rgba(0,0,0,.7), 0 0 44px rgba(255,180,80,.55); }
+  #titleScreen h1 em { font-style: normal; color: #ffd166; }
+  #titleScreen .sub { font-size: 20px; color: #eaf6ee; text-shadow: 0 2px 8px #000; margin: 10px 0 26px; }
+  .btn { pointer-events: auto; cursor: pointer; font-family: inherit; font-size: 21px; font-weight: 700;
+    letter-spacing: .14em; color: #2c1c05; padding: 14px 44px; margin: 6px; border-radius: 14px;
+    border: 2px solid #7a4a12; background: linear-gradient(#ffe3a1,#e3a93f 55%,#c07f24);
+    box-shadow: 0 0 0 3px rgba(90,58,20,.5), 0 8px 22px rgba(0,0,0,.5), inset 0 1px 0 #fff8e0;
+    transition: transform .12s, filter .12s; }
+  .btn:hover { transform: translateY(-2px) scale(1.03); filter: brightness(1.08); }
+  .btn.ghost { background: linear-gradient(rgba(16,52,56,.9), rgba(10,34,44,.92)); color: #ffe9b0; border-color: #c9973f; }
+  .card { background: linear-gradient(160deg, rgba(16,52,56,.94), rgba(10,34,44,.96));
+    border: 2px solid #c9973f; border-radius: 20px; padding: 30px 44px; max-width: 640px;
+    box-shadow: 0 0 0 4px rgba(90,58,20,.5), 0 24px 60px rgba(0,0,0,.6); }
+  .card h1 { font-size: 54px; letter-spacing: .08em; color: #ffe9b0; text-shadow: 0 3px 0 #7a4a12; }
+  .card p { font-size: 17px; line-height: 1.5; color: #e6f2e4; margin: 10px 0; }
+  .card table { margin: 14px auto; border-collapse: collapse; font-size: 17px; }
+  .card td { padding: 4px 18px; text-align: left; } .card td:last-child { text-align: right; color: #ffd166; font-weight: 700; }
+  #grade { font-size: 110px; line-height: 1; color: #ffd166;
+    text-shadow: 0 4px 0 #7a4a12, 0 0 44px rgba(255,190,90,.8); }
+  .keys { display: flex; gap: 22px; margin-top: 22px; flex-wrap: wrap; justify-content: center; }
+  .keys div { background: rgba(10,34,44,.82); border: 1.5px solid rgba(201,151,63,.8);
+    border-radius: 12px; padding: 8px 14px; font-size: 13.5px; color: #d9ecdf; }
+  .keys b { color: #ffd166; }
+  #endScreen, #helpScreen, #pauseScreen { background: rgba(16,60,100,.42); backdrop-filter: blur(3px); }
+  #muteBtn { position: absolute; top: 16px; right: 244px; z-index: 6; width: 46px; height: 46px;
+    border-radius: 50%; font-size: 20px; padding: 0; }
+
+  /* ---- v6 HUD polish: layered brass frames, rivets, ticks, art type ---- */
+  #hud { pointer-events: none; }
+  .panel { background:
+      linear-gradient(160deg, rgba(24,72,76,.90), rgba(9,32,44,.94) 70%),
+      repeating-linear-gradient(115deg, rgba(255,255,255,.025) 0 6px, transparent 6px 12px);
+    border: 2px solid #d9a84e; outline: 1px solid rgba(70,44,10,.85); outline-offset: 3px; }
+  .panel::before { content:""; position:absolute; inset:4px; border:1px solid rgba(227,180,92,.45);
+    border-radius:10px; pointer-events:none; }
+  .panel::after { content:""; position:absolute; inset:0; border-radius:14px; pointer-events:none;
+    background:
+      radial-gradient(circle 3.2px at 11px 11px, #ffe3a1 42%, #8a5f1c 58%, transparent 62%),
+      radial-gradient(circle 3.2px at calc(100% - 11px) 11px, #ffe3a1 42%, #8a5f1c 58%, transparent 62%),
+      radial-gradient(circle 3.2px at 11px calc(100% - 11px), #ffe3a1 42%, #8a5f1c 58%, transparent 62%),
+      radial-gradient(circle 3.2px at calc(100% - 11px) calc(100% - 11px), #ffe3a1 42%, #8a5f1c 58%, transparent 62%); }
+  .label { display:flex; align-items:center; gap:8px; }
+  .label::before, .label::after { content:""; height:1px; flex:1;
+    background:linear-gradient(90deg, transparent, rgba(227,180,92,.65)); }
+  .label::after { background:linear-gradient(90deg, rgba(227,180,92,.65), transparent); }
+  #scorebox .label, #altbox .label, #spdbox .label { justify-content:center; }
+  .big { font-family:"Palatino Linotype", Palatino, Georgia, serif; letter-spacing:.02em; }
+  #score.pop { animation: scorePop .45s cubic-bezier(.2,1.8,.4,1); }
+  @keyframes scorePop { 35% { transform:scale(1.22); color:#ffe98a; } }
+  #altbox, #spdbox { min-width:126px; padding:12px 16px 10px; }
+  #altbox::before, #spdbox::before { inset:4px; }
+  #altbox .big, #spdbox .big { position:relative; }
+  #altbox .unit::before, #spdbox .unit::before { content:"— · — · —"; display:block;
+    color:rgba(227,180,92,.75); letter-spacing:.3em; font-size:10px; margin:2px 0 3px; }
+  #compass { -webkit-mask-image:linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+    mask-image:linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
+  #horizon { box-shadow:0 0 0 3px rgba(90,58,20,.65), 0 0 0 6px rgba(217,168,78,.35), inset 0 0 18px rgba(0,0,0,.5); }
+  #horizon::before { content:""; position:absolute; inset:0; border-radius:50%; z-index:2; pointer-events:none;
+    background:repeating-conic-gradient(rgba(255,233,176,.85) 0deg 1.6deg, transparent 1.6deg 30deg);
+    -webkit-mask:radial-gradient(circle, transparent 62%, #000 63%, #000 72%, transparent 73%);
+    mask:radial-gradient(circle, transparent 62%, #000 63%, #000 72%, transparent 73%); }
+  .bar { position:relative; box-shadow:inset 0 2px 5px rgba(0,0,0,.65); }
+  .bar::after { content:""; position:absolute; inset:0; pointer-events:none;
+    background:repeating-linear-gradient(90deg, transparent 0 13px, rgba(6,24,32,.55) 13px 15px); }
+  .bar i { box-shadow:inset 0 1px 0 rgba(255,255,255,.55); }
+  #goldbar { position:relative; }
+  #goldbar::after { content:"★"; position:absolute; right:2px; top:-4px; font-size:11px; color:#ffe98a; }
+  #throttleTrack { background:
+      repeating-linear-gradient(0deg, transparent 0 11px, rgba(227,180,92,.5) 11px 12.5px),
+      linear-gradient(rgba(0,0,0,.6), rgba(0,0,0,.3)); }
+  #radarbox { border-radius:50% 50% 18px 18px / 62% 62% 18px 18px; padding:8px 14px 6px; }
+  #radar { filter:drop-shadow(0 0 7px rgba(80,230,190,.35)); }
+  #toast { background:linear-gradient(160deg, rgba(24,72,76,.92), rgba(9,32,44,.94));
+    border:2px solid #d9a84e; outline:1px solid rgba(70,44,10,.8); outline-offset:3px;
+    border-radius:999px; padding:8px 26px; font-size:19px; letter-spacing:.03em; }
+  #marker { background:rgba(9,32,44,.55); border:1.5px solid rgba(255,209,102,.8);
+    border-radius:999px; padding:2px 14px 4px; backdrop-filter:blur(2px); }
+  #marker .diamond { display:inline-block; margin-right:6px; font-size:17px; }
+  #reticle { width:44px; height:44px; border:2px solid rgba(255,233,176,.55); border-radius:50%;
+    display:flex; align-items:center; justify-content:center; font-size:19px;
+    box-shadow:inset 0 0 0 2px rgba(122,74,18,.35), 0 0 14px rgba(255,180,80,.35); }
+  #banner h1 { font-variant:small-caps; }
+  .card { position:relative; outline:1px solid rgba(70,44,10,.85); outline-offset:5px; }
+  .card::before { content:""; position:absolute; inset:6px; border:1px solid rgba(227,180,92,.5);
+    border-radius:15px; pointer-events:none; }
+  #grade { animation:gradeStamp .7s cubic-bezier(.2,1.9,.35,1) both; display:inline-block;
+    border:4px double rgba(255,209,102,.75); border-radius:50%; width:132px; height:132px; line-height:124px; }
+  @keyframes gradeStamp { from { transform:scale(2.4) rotate(-14deg); opacity:0; }
+    60% { transform:scale(.92) rotate(2deg); opacity:1; } to { transform:scale(1) rotate(-3deg); } }
+  .btn { position:relative; overflow:hidden; font-variant:small-caps; }
+  .btn::after { content:""; position:absolute; top:0; bottom:0; width:38%; left:-50%;
+    background:linear-gradient(100deg, transparent, rgba(255,255,255,.5), transparent);
+    transform:skewX(-18deg); transition:left .45s ease; }
+  .btn:hover::after { left:115%; }
+  .btn:active { transform:translateY(1px) scale(.98); }
+  #titleScreen h1 { font-variant:small-caps; color:#fff3d0; }
+  #radarbox::before { display:none; }
+  #banner p { display:inline-block; background:rgba(9,32,44,.55); border:1.5px solid rgba(255,209,102,.65);
+    border-radius:999px; padding:3px 20px 5px; }
+  .keys b { background:rgba(255,209,102,.16); border:1px solid rgba(255,209,102,.55);
+    border-bottom-width:2.5px; border-radius:6px; padding:0 6px; }
+  .lowwarn { color:#ff8a70 !important; animation:pulse .5s infinite alternate; }
+  #countdown.urgent { animation:pulse .5s infinite alternate; }
+  #vignette { position:absolute; inset:0; pointer-events:none; z-index:3;
+    background:radial-gradient(ellipse at center, transparent 62%, rgba(10,30,50,.28) 100%); }
+  @media (max-width: 900px) {
+    #titleScreen h1 { font-size: 56px; } #compass { display: none; }
+    #mission { max-width: 220px; } .big { font-size: 24px; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="scene"></canvas><div id="vignette"></div>
+  <div id="hud" class="hidden">
+    <div class="panel" id="mission">
+      <div class="label" id="missionKicker">Morning mail run</div>
+      <h2 id="missionTitle">Take off</h2>
+      <p id="missionText"></p><div id="pips"></div>
+    </div>
+    <div class="panel" id="compass"><div class="needle">▼</div><div id="tape"></div></div>
+    <div class="panel" id="scorebox">
+      <div class="label">Score</div><div class="big" id="score">0</div>
+      <div id="countdown">☀ 6:00 to dusk</div>
+      <div class="unit" id="goldLine">★ GOLD 6,700</div>
+      <div id="goldbar"><i id="goldFill"></i></div>
+      <div class="unit" id="clock">0:00 · HDG 000°</div>
+    </div>
+    <div class="panel" id="altbox"><div class="label">Altitude</div>
+      <div class="big" id="alt">0</div><div class="unit">FEET</div></div>
+    <div class="panel" id="spdbox"><div class="label">Airspeed</div>
+      <div class="big" id="spd">0</div><div class="unit">KNOTS</div></div>
+    <div class="panel" id="gauges">
+      <div id="horizon"><div id="horizonInner"></div><div id="horizonMark">✈</div></div>
+      <div>
+        <div class="label">Fuel <span id="fuelPct"></span></div>
+        <div class="barwrap"><div class="bar"><i id="fuelFill"></i></div></div>
+        <div class="label">Hull <span id="hullPct"></span></div>
+        <div class="barwrap"><div class="bar"><i id="hullFill"></i></div></div>
+        <div class="label">Boost (B) <span id="boostPct"></span></div>
+        <div class="barwrap"><div class="bar"><i id="boostFill"></i></div></div>
+        <div class="label" id="crateLine">Crates ×3</div>
+      </div>
+    </div>
+    <div class="panel" id="throttlebox">
+      <div class="label">Throttle</div>
+      <div id="throttleTrack"><div id="throttleFill"></div><div id="throttleKnob"></div></div>
+      <div class="unit" id="throttlePct">0%</div>
+    </div>
+    <div class="panel" id="radarbox"><div class="label">Radar</div><canvas id="radar" width="148" height="148"></canvas></div>
+    <div id="reticle">＋</div>
+    <div id="marker"><span class="diamond">◆</span><span id="markerText"></span></div>
+    <div id="toast"></div>
+    <div id="banner"><h1 id="bannerTitle"></h1><div class="rule"></div><p id="bannerSub"></p></div>
+  </div>
+  <button class="btn ghost hidden" id="muteBtn" title="Sound (M)">♪</button>
+
+  <div class="screen" id="titleScreen">
+    <div class="kicker">THE EMBER ISLES · MORNING POST</div>
+    <h1>DUSKWING<br><em>POST</em></h1>
+    <p class="sub">Thread the grand sky-gates, drop the village mail,<br>and beat the dusk countdown — gold medal at 6,700!</p>
+    <div>
+      <button class="btn" id="startBtn">✈ &nbsp;TAKE FLIGHT</button>
+      <button class="btn ghost" id="helpBtn">HOW TO FLY</button>
+    </div>
+    <div class="keys">
+      <div><b>Shift / Ctrl</b> throttle</div><div><b>W A S D / ←↑↓→</b> pitch &amp; bank</div>
+      <div><b>Mouse</b> gentle steering</div><div><b>Space</b> drop mail</div><div><b>B</b> boost</div><div><b>P</b> pause · <b>M</b> mute</div>
+    </div>
+  </div>
+
+  <div class="screen hidden" id="helpScreen">
+    <div class="card">
+      <h1>HOW TO FLY</h1>
+      <p><b>Sortie I — Sky-gates.</b> Take off north, then thread eight grand golden gates.
+         Dead-centre passes pay the most.</p>
+      <p><b>Sortie II — Village post.</b> Over each lit village, press <b>Space</b> to drop a
+         parachute crate. Lead the target: the crate drifts with your speed and the wind.</p>
+      <p><b>Sortie III — Home before dark.</b> A crosswind rises. Land slow, flat and
+         straight on the lit runway.</p>
+      <p>The <b>dusk countdown</b> (top right) pays a time bonus — beat 6:00 and score
+         <b>6,700+</b> for the ★ gold medal. Hold <b>B</b> to boost; the boost meter
+         refills in flight. The radar (bottom centre) tracks gates, villages and home.</p>
+      <p>Mind the tank — red canisters refuel you, and Emberfield tops you up if you
+         touch down. Below <b>54 knots</b> she stalls: nose down, throttle up.</p>
+      <button class="btn" id="helpBack">BACK</button>
+    </div>
+  </div>
+
+  <div class="screen hidden" id="pauseScreen">
+    <div class="card"><h1>PAUSED</h1><p>The kettle is on at Emberfield.</p>
+      <button class="btn" id="resumeBtn">RESUME</button>
+      <button class="btn ghost" id="restartBtn">RESTART RUN</button></div>
+  </div>
+
+  <div class="screen hidden" id="endScreen">
+    <div class="card">
+      <div class="label" id="endKicker">Morning mail run</div>
+      <div id="grade">S</div>
+      <h1 id="endTitle">MAIL DELIVERED</h1>
+      <p id="endText"></p>
+      <table id="endTable"></table>
+      <button class="btn" id="againBtn">✈ &nbsp;FLY AGAIN</button>
+      <button class="btn ghost" id="menuBtn">TITLE</button>
+    </div>
+  </div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
